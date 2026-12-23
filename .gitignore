@@ -1,0 +1,27 @@
+# ===== 运行期数据目录（约 23 GB：CANN 安装包 / WSL 根文件系统 / 任务与模型）=====
+onnx2om-data/
+instance.json
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# ===== PyInstaller 产物 =====
+build/
+dist/
+*.old
+*.part
+
+# ===== 测试临时产物 =====
+tests/_*/
+tests/shots/
+tests/_*.json
+
+# ===== 杂项 =====
+*.log
+.DS_Store
+Thumbs.db

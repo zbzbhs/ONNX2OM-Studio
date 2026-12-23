@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ONNX2OM Studio · ONNX 转昇腾 OM</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2303234b'/%3E%3Cpath d='M8 11l8-4 8 4v10l-8 4-8-4z' fill='none' stroke='%2328a6e2' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M8 11l8 4 8-4M16 15v10' fill='none' stroke='%2328a6e2' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg-layer"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">
+      <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+        <path d="M6 10l10-5 10 5v12l-10 5-10-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M6 10l10 5 10-5M16 15v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <div class="brand-name">ONNX2OM <b>STUDIO</b></div>
+      <div class="brand-sub">Ascend Offline Model Converter</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="pill" id="envPill"><i class="pdot"></i><span id="envPillText">检测环境…</span></span>
+    <span class="ver">v1.4.0</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ============================ 左列 ============================ -->
+  <section class="col-left">
+
+    <!-- 01 模型 -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="step-no">01</span>
+        <h2>导入模型</h2>
+        <span class="panel-meta" id="modelMeta"></span>
+      </div>
+
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入 ONNX 模型">
+        <input type="file" id="fileInput" accept=".onnx" hidden>
+        <div class="dz-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/>
+          </svg>
+        </div>
+        <div class="dz-title" id="dzTitle">拖入 ONNX 模型，或 <span class="link">点击选择文件</span></div>
+        <div class="dz-sub" id="dzSub">仅在本机处理 · 选好模型后点「一键转换并下载称重包」，其余全自动</div>
+        <div class="dz-progress"><i id="dzBar"></i></div>
+      </div>
+
+      <div id="modelCard" class="hidden">
+        <div class="file-row">
+          <div class="file-ico">ONNX</div>
+          <div class="file-info">
+            <div class="file-name" id="fileName"></div>
+            <div class="file-sub" id="fileSub"></div>
+          </div>
+          <button class="icon-btn" id="clearModel" title="移除模型" aria-label="移除模型">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <div class="kv-grid" id="modelKv"></div>
+
+        <div class="sub-title">输入 <span class="hint">shape 可修改；FP16 对应 --input_fp16_nodes</span></div>
+        <div class="io-list" id="inputList"></div>
+
+        <div class="sub-title">输出</div>
+        <div class="io-list" id="outputList"></div>
+
+        <div class="sub-title">识别类别 <span class="hint">自动取模型 names，生成 <code>&lt;输出名&gt;.labels.json</code></span></div>
+        <label class="field">
+          <input id="labelsInput" class="input mono" spellcheck="false" placeholder="apple,pear,banana（英文逗号分隔；可留空）" autocomplete="off">
+          <span class="hint" id="labelsHint"></span>
+        </label>
+
+        <div class="warn-list hidden" id="modelWarn"></div>
+        <div class="opset-fix hidden" id="opsetFix">
+          <button class="btn tiny primary" id="opsetFixBtn" type="button">转为 opset 13 兼容版</button>
+          <span class="hint" id="opsetFixHint">纯本地改写模型 opset 版本并清理高版本属性，生成新副本（不覆盖原文件），旧版 CANN 也能识别。</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 02 配置 -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="step-no">02</span>
+        <h2>转换配置</h2>
+      </div>
+
+      <div class="preset" id="presetBox">
+        <div class="preset-main">
+          <div class="preset-title"><span class="preset-tag">比赛预设</span><span id="presetName">河北省高职 · 智能电子秤（启智01 / Ascend310B1）</span></div>
+          <div class="hint" id="presetHint"></div>
+        </div>
+        <div class="preset-actions">
+          <button class="btn tiny primary" id="presetApplyBtn" type="button">一键应用比赛预设</button>
+          <button class="btn tiny ghost" id="presetToggleBtn" type="button">关闭预设</button>
+        </div>
+      </div>
+
+      <div class="form">
+        <label class="field">
+          <span class="label">目标芯片 <code>--soc_version</code></span>
+          <input id="socInput" class="input mono" list="socList" spellcheck="false" placeholder="如 Ascend310B4" autocomplete="off">
+          <datalist id="socList"></datalist>
+          <span class="hint" id="socHint"></span>
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span class="label">输出文件名 <code>--output</code></span>
+            <div class="suffix-input">
+              <input id="outputName" class="input mono" spellcheck="false" placeholder="best" autocomplete="off">
+              <span class="suffix">.om</span>
+            </div>
+          </label>
+          <label class="field">
+            <span class="label">精度模式 <code>--precision_mode</code></span>
+            <select id="precisionMode" class="input"></select>
+          </label>
+        </div>
+
+        <div class="field-row">
+          <label class="field">
+            <span class="label">输入格式 <code>--input_format</code></span>
+            <select id="inputFormat" class="input"></select>
+          </label>
+          <label class="field">
+            <span class="label">输出类型 <code>--output_type</code></span>
+            <select id="outputType" class="input"></select>
+          </label>
+        </div>
+        <div class="hint field-tip">默认（FP32）。称重程序若报「OM 的 output 张量不兼容 … ACL dtype=0」，把这里改选 <b>FP16</b> 重新转换。</div>
+
+        <div class="switch-row">
+          <div class="switch-text">
+            <div class="label">AIPP 图像预处理</div>
+            <div class="hint">在 AI Core 上完成 YUV/RGB → RGB → 0~1，板上直接喂原始图像</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="aippEnabled"><span class="slider"></span></label>
+        </div>
+
+        <div id="aippBox" class="subbox hidden">
+          <label class="field">
+            <span class="label">输入图像格式</span>
+            <select id="aippFormat" class="input"></select>
+          </label>
+          <div class="field-row">
+            <label class="field"><span class="label">源图宽</span><input id="aippW" class="input" type="number" min="16" max="8192" step="1"></label>
+            <label class="field"><span class="label">源图高</span><input id="aippH" class="input" type="number" min="16" max="8192" step="1"></label>
+          </div>
+          <div class="hint" id="aippHint"></div>
+        </div>
+
+        <details class="adv">
+          <summary>高级参数</summary>
+          <div class="adv-body">
+            <div class="field-row">
+              <label class="field"><span class="label">动态 Batch <code>--dynamic_batch_size</code></span><input id="dynBatch" class="input mono" spellcheck="false" placeholder="如 1,2,4,8" autocomplete="off"></label>
+              <label class="field"><span class="label">动态维度 <code>--dynamic_dims</code></span><input id="dynDims" class="input mono" spellcheck="false" placeholder="如 1,224,224;8,448,448" autocomplete="off"></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span class="label">日志级别 <code>--log</code></span><select id="logLevel" class="input"></select></label>
+              <label class="field"><span class="label">附加参数</span><input id="extraArgs" class="input mono" spellcheck="false" placeholder="--op_select_implmode=high_precision" autocomplete="off"></label>
+            </div>
+            <div class="hint">动态 batch 需把对应输入的 batch 维写成 <code>-1</code>（如 <code>-1,3,640,640</code>）；AIPP 与 dynamic_dims、FP16 输入节点互斥。</div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- 03 执行 -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="step-no">03</span>
+        <h2>执行方式</h2>
+      </div>
+
+      <div class="tabs" id="modeTabs">
+        <button class="tab active" data-mode="local" type="button">本机 ATC</button>
+        <button class="tab" data-mode="ssh" type="button">远程 SSH</button>
+        <button class="tab" data-mode="export" type="button">导出离线包</button>
+      </div>
+
+      <div class="tab-body" id="tab-local">
+        <div class="localenv" id="localEnv">
+          <div class="le-head">
+            <div class="le-title"><span class="le-dot" id="leDot"></span><span>本机环境 · WSL2 + CANN</span></div>
+            <span class="le-badge" id="leBadge">检测中…</span>
+          </div>
+          <div class="le-desc" id="leDesc">正在检测本机 WSL2 / CANN 状态…</div>
+          <div class="le-steps hidden" id="leSteps"></div>
+          <div class="le-pkg hidden" id="lePkg"></div>
+          <div class="le-tip hidden" id="leTip"></div>
+          <pre class="le-log hidden" id="leLog"></pre>
+          <div class="le-actions">
+            <button class="btn primary small" id="leSetupBtn" type="button">一键配置本机环境</button>
+            <button class="btn tiny ghost" id="leRefreshBtn" type="button">重新检测</button>
+          </div>
+        </div>
+        <label class="field" id="atcPathField">
+          <span class="label">atc 路径（可选，本机 WSL 就绪后留空即可）</span>
+          <input id="atcPath" class="input mono" spellcheck="false" placeholder="/usr/local/Ascend/ascend-toolkit/latest/bin/atc" autocomplete="off">
+        </label>
+        <div class="hint" id="localHint"></div>
+      </div>
+
+      <div class="tab-body hidden" id="tab-ssh">
+        <div class="field-row">
+          <label class="field grow2"><span class="label">主机</span><input id="sshHost" class="input mono" spellcheck="false" placeholder="192.168.1.50" autocomplete="off"></label>
+          <label class="field"><span class="label">端口</span><input id="sshPort" class="input mono" value="22" inputmode="numeric"></label>
+        </div>
+        <div class="field-row">
+          <label class="field"><span class="label">用户名</span><input id="sshUser" class="input mono" value="root" spellcheck="false" autocomplete="off"></label>
+          <label class="field"><span class="label">密码</span><input id="sshPass" class="input" type="password" autocomplete="new-password"></label>
+        </div>
+        <label class="field">
+          <span class="label">私钥文件（可选，填写后优先于密码）</span>
+          <input id="sshKey" class="input mono" spellcheck="false" placeholder="C:\Users\you\.ssh\id_rsa" autocomplete="off">
+        </label>
+        <div class="field-row">
+          <label class="field"><span class="label">远端工作目录</span><input id="sshDir" class="input mono" spellcheck="false" placeholder="默认 ~/onnx2om_work" autocomplete="off"></label>
+          <label class="field"><span class="label">CANN set_env.sh（可选）</span><input id="sshEnv" class="input mono" spellcheck="false" placeholder="自动探测" autocomplete="off"></label>
+        </div>
+        <div class="test-row">
+          <button class="btn ghost" id="sshTestBtn" type="button">测试连接并探测 ATC</button>
+          <span class="hint" id="sshLibHint"></span>
+        </div>
+        <pre class="probe hidden" id="sshProbe"></pre>
+      </div>
+
+      <div class="tab-body hidden" id="tab-export">
+        <p class="para">把 <b>ONNX 模型 + 类别文件 .labels.json + convert.sh + README</b>（启用 AIPP 时含 aipp.cfg）打成一个压缩包。拷到任意装有 CANN 的 Linux 机器或昇腾板卡，解压后执行 <code>bash convert.sh</code> 即可得到 <code>.om</code>（与 <code>.labels.json</code> 同目录同前缀，称重程序可直接加载）。转换属于离线编译，<b>不需要插 NPU 卡</b>。</p>
+      </div>
+
+      <div class="warn-list hidden" id="cfgWarn"></div>
+
+      <button class="btn primary big" id="convertBtn" type="button" disabled>
+        <span class="btn-spin"></span><span id="convertBtnText">一键转换并下载称重包</span>
+      </button>
+      <div class="hint convert-tip" id="convertTip">选好模型后自动开始（也可随时点上面按钮）：opset 偏高自动降级 → ATC 转换（约 1.5~2 分钟）→ 成功后自动下载 <code>best_om_labels.zip</code>（内含同前缀的 best.om + best.labels.json），并出现「一键传到称重机」。</div>
+    </div>
+  </section>
+
+  <!-- ============================ 右列 ============================ -->
+  <section class="col-right">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="step-no">ATC</span>
+        <h2>命令预览</h2>
+        <div class="head-actions"><button class="btn tiny ghost" id="copyCmdBtn" type="button">复制命令</button></div>
+      </div>
+      <div class="cmd-wrap">
+        <pre class="cmd" id="cmdPreview"><span class="cmd-empty">导入 ONNX 模型后，这里实时生成 ATC 转换命令</span></pre>
+      </div>
+      <div class="cmd-foot">
+        <span class="chip">framework=5</span>
+        <span class="chip">ONNX</span>
+        <span class="chip accent hidden" id="chipAipp">AIPP</span>
+        <span class="chip hidden" id="chipFp16">FP16 输入</span>
+        <span class="chip hidden" id="chipDyn">动态 shape</span>
+      </div>
+    </div>
+
+    <div class="panel log-panel">
+      <div class="panel-head">
+        <span class="step-no">LOG</span>
+        <h2>执行日志</h2>
+        <div class="head-actions">
+          <span class="status" id="statusBadge"><i class="sdot"></i><span id="statusText">待命</span></span>
+        </div>
+      </div>
+      <div class="log" id="logBox">
+        <div class="log-empty" id="logEmpty">尚未开始。完成左侧配置后点击「开始转换」。</div>
+      </div>
+    </div>
+
+    <div class="panel result-panel hidden" id="resultPanel">
+      <div class="result-head">
+        <div class="result-ico">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+        <div class="result-titles">
+          <div class="result-title" id="resultTitle"></div>
+          <div class="result-sub" id="resultSub"></div>
+        </div>
+      </div>
+      <div class="kv-grid" id="resultKv"></div>
+      <div class="diag hidden" id="diagBox"></div>
+      <div class="result-actions">
+        <a class="btn primary" id="downloadBtn" href="#" download>下载</a>
+        <a class="btn ghost hidden" id="downloadPackBtn" href="#" download>下载 OM+类别包 (.zip)</a>
+        <a class="btn ghost hidden" id="downloadLabelsBtn" href="#" download>下载类别文件 .labels.json</a>
+        <button class="btn ghost hidden" id="fp16Btn" type="button" title="称重机报「OM 的 output 张量不兼容 … ACL dtype=0」时点这里，用同样的模型改转 FP16 输出">报 ACL dtype=0？一键转 FP16 版</button>
+        <button class="btn ghost hidden" id="copyGuideBtn" type="button">复制上板步骤</button>
+        <button class="btn ghost" id="copyPathBtn" type="button">复制文件路径</button>
+      </div>
+      <div class="hint result-tip hidden" id="packTip">拷到称重机：<code>.om</code> 与 <code>.labels.json</code> 必须<b>同目录、同前缀</b>（如 <code>best.om</code> + <code>best.labels.json</code>）。浏览器重复下载会把 .om 改名成 <code>best (1).om</code>，类别文件却还是 <code>best.labels.json</code>，前缀对不上时称重程序会报「OM 的 output 张量不兼容: (1, N, 8400), ACL dtype=0」并沿用原模型。优先点「下载 OM+类别包」解压后整对拷过去，或直接用下面的「一键传到称重机」。</div>
+      <div class="deploy-box hidden" id="deployBox">
+        <div class="sub-title">一键传到称重机（SSH）<span class="hint">设备开机且与电脑同一网段时可用；不通用 U 盘拷 zip 到设备桌面解压</span></div>
+        <div class="field-row three">
+          <label class="field"><span class="label">称重机 IP</span><input id="devHost" class="input mono" value="192.168.137.100" spellcheck="false" autocomplete="off"></label>
+          <label class="field"><span class="label">用户</span><input id="devUser" class="input mono" value="HwHiAiUser" spellcheck="false" autocomplete="off"></label>
+          <label class="field"><span class="label">密码</span><input id="devPass" class="input" type="password" value="Mind@123" autocomplete="new-password"></label>
+        </div>
+        <div class="result-actions deploy-actions">
+          <button class="btn primary" id="deployBtn" type="button">传到称重机桌面并解压</button>
+          <span class="hint" id="deployHint">传完后到称重程序：系统设置 → 模型设置 → 选择模型… → 选 <code>best.om</code> → 打开 → 重新加载。</span>
+        </div>
+        <pre class="probe hidden" id="deployProbe"></pre>
+      </div>
+      <pre class="guide hidden" id="guideBox"></pre>
+    </div>
+
+    <div class="panel err-panel" id="errPanel">
+      <div class="panel-head">
+        <span class="step-no">?</span>
+        <h2>遇到报错？粘贴文本 → 自动诊断 + 一键修复</h2>
+      </div>
+      <p class="para">把转换失败日志里的报错、或称重机弹窗的原文复制粘贴到这里，自动判断原因并给出可点的修复按钮（需要重转的按钮会用当前页面已上传的模型自动改参数重转）。</p>
+      <div class="err-chips" id="errChips">
+        <button class="chip-btn" type="button" data-err="沿用原模型 · OM 的 output 张量不兼容: (1, 7, 8400), ACL dtype=0">称重机 output 不兼容</button>
+        <button class="chip-btn" type="button" data-err="称重机模型加载失败：aclmdl init fail，模型文件不存在">称重机加载模型失败</button>
+        <button class="chip-btn" type="button" data-err="SSH 连接 HwHiAiUser@192.168.137.100:22 失败：Unable to connect to port 22">称重机连不上</button>
+        <button class="chip-btn" type="button" data-err="[ERROR] E19014: Input shape 1,3,640,640 is invalid for input images">输入 shape 不匹配</button>
+        <button class="chip-btn" type="button" data-err="Check input data type failed: input images expects FP16, got FP32">输入数据类型不匹配</button>
+        <button class="chip-btn" type="button" data-err="[ERROR] No supported op for Conv in current soc version / opset is not supported">算子/opset 不支持</button>
+      </div>
+      <textarea id="errInput" class="err-input" rows="4" spellcheck="false" placeholder="在这里粘贴报错原文（日志里第一条 ERROR 行，或称重程序弹窗整句），然后点下面的「自动诊断并给修复按钮」…"></textarea>
+      <div class="err-actions">
+        <button class="btn primary" id="errDiagBtn" type="button">自动诊断并给修复按钮</button>
+        <button class="btn ghost" id="errClearBtn" type="button">清空</button>
+        <span class="hint">不会上传任何内容，只在本机匹配</span>
+      </div>
+      <div class="diag hidden" id="errDiagBox"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
